@@ -4,7 +4,9 @@
 # Free-tier limits this file works around (render.com/docs/free):
 #   - No background workers, so backend/Dockerfile.free runs the API and the Worker in one web service.
 #   - Free web services can't receive private network traffic, so the web app calls the API's public URL.
-#   - One free Key Value per workspace, and it loses its data on restart (fine: only cache and rate-limit keys live there).
+#   - One free Key Value per workspace, so TimeCheck shares the workspace's existing one (same region, Singapore) instead of
+#     declaring its own. Every TimeCheck key starts with `tc:`, so it doesn't collide with the other app's keys. Free Key
+#     Value loses its data on restart (fine: only cache and rate-limit keys live there).
 #   - Services spin down after 15 minutes without requests and take about a minute to wake. Jobs don't run while asleep.
 #
 # Secrets are never in this file. Before the first sync, create the environment group timecheck-secrets-staging in the
@@ -56,8 +58,8 @@ projects:
                 sync: false
               - key: API_URL # the API's public URL, e.g. https://timecheck-api-staging.onrender.com
                 sync: false
-              - key: REDIS_URL
-                fromService: { type: keyvalue, name: timecheck-redis-staging, property: connectionString }
+              - key: REDIS_URL # the shared Key Value's internal URL (redis://red-…:6379)
+                sync: false
 
           - type: web # API and Worker in one container (backend/Dockerfile.free)
             name: timecheck-api-staging
@@ -79,12 +81,5 @@ projects:
                 sync: false
               - key: Notifications__AppUrl # same URL; links in notifications point here
                 sync: false
-              - key: Redis__Configuration
-                fromService: { type: keyvalue, name: timecheck-redis-staging, property: connectionString }
-
-          - type: keyvalue
-            name: timecheck-redis-staging
-            plan: free
-            region: singapore
-            ipAllowList: [] # private network only
-            maxmemoryPolicy: volatile-lru # evict cache keys (all carry TTLs) first; rate-limit keys carry TTLs too
+              - key: Redis__Configuration # same internal URL as the web app's REDIS_URL
+                sync: false

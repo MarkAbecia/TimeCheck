@@ -21,8 +21,9 @@ deploy will update this page with what was learned.
    - `Notifications__Push__PublicKey`, `Notifications__Push__PrivateKey` (a new VAPID pair), `Notifications__Push__Subject`
      (`mailto:` an address someone reads)
 3. **Blueprint:** in Render, New → Blueprint → this repository. Render prompts once for the `sync: false` values:
-   - web: `APP_URL` (the web service's public URL), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `API_URL` (the API's public URL)
-   - API: `Cors__AllowedOrigins__0` and `Notifications__AppUrl` (both the web URL)
+   - web: `APP_URL` (the web service's public URL), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `API_URL` (the API's public URL),
+     `REDIS_URL` (the shared free Key Value's internal URL)
+   - API: `Cors__AllowedOrigins__0` and `Notifications__AppUrl` (both the web URL), `Redis__Configuration` (same Redis URL)
    Validate first with `render blueprints validate render.yaml` (Render CLI 2.7+).
 4. **Migrations:** apply them once by hand or let the first `deploy.yml` run do it. Then the `timecheck_api` login role and
    the church (`database-roles.md`).

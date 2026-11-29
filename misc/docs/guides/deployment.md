@@ -10,7 +10,7 @@ What runs where:
 | Database, sign-in, file storage | Supabase project | `database/supabase/migrations` |
 | Web app (Next.js) | Render free web service `timecheck-web-staging` | `frontend/Dockerfile` |
 | API (.NET) **and** Worker (background jobs) | Render free web service `timecheck-api-staging`, both processes in one container | `backend/Dockerfile.free` |
-| Cache and rate limits | Render free Key Value `timecheck-redis-staging` | — |
+| Cache and rate limits | The workspace's existing free Key Value, shared with another app (one free Key Value per workspace). TimeCheck's keys all start with `tc:`. | — |
 
 What the free tier means for the app:
 
@@ -111,10 +111,12 @@ Render builds the Docker images itself from the repository. To check an image be
    | web | `SUPABASE_URL` | Project URL |
    | web | `SUPABASE_PUBLISHABLE_KEY` | Publishable key |
    | web | `API_URL` | API URL (free services can't use the private network) |
+   | web | `REDIS_URL` | Shared Key Value's **internal** URL (`redis://red-…:6379`, on its page under Connect). It must be in Singapore. |
+   | api | `Redis__Configuration` | The same internal URL |
    | api | `Cors__AllowedOrigins__0` | web URL |
    | api | `Notifications__AppUrl` | web URL |
 
-4. Apply. Render creates the free Redis and the two web services and builds the images. The API service runs the Worker
+4. Apply. Render creates the two web services and builds the images. The API service runs the Worker
    alongside it. It counts as up once `/health/ready` passes, meaning the database and Redis are both reachable. The web app
    counts as up once `/api/health` passes. The first build can take 10 minutes or more on free build minutes.
 5. **Copy each service's deploy hook URL** from Settings → Deploy Hook, for web and API. There is no Worker hook on the free
