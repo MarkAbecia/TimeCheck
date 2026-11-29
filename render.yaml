@@ -21,7 +21,7 @@
 projects:
   - name: timecheck
     environments:
-      - name: staging
+      - name: production
         envVarGroups:
           - name: timecheck-shared-staging
             envVars:
