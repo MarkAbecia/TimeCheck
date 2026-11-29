@@ -134,9 +134,30 @@ Render builds the Docker images itself from the repository. To check an image be
    ```
    Delete `misc/docker/.env.staging` afterwards, or keep it only in the password manager.
    The invite email arrives. Set a password from the link, accept the privacy notice and enrol an authenticator. The command
-   refuses once the church has a Super Admin, so add everyone else in the app.
-2. **Smoke-test accounts.** Register one leader and one admin who aren't real members. Sign in as that admin. On the
-   authenticator step, type the key the page shows instead of scanning it, and save the key. That key is
+   refuses once the church has a Super Admin, so add everyone else in the app (step 2).
+2. **Admins, more Super Admins and Leaders.** Everyone after the first Super Admin is added in the app. A person is registered
+   into a group first, then given their role.
+   1. Sign in as the Super Admin, with your authenticator code. Role changes to or from Admin need it.
+   2. **Groups → New group.** Give it a name and choose **Create**. The leader can stay "No leader yet" for now. Everyone is
+      registered into a group, staff included.
+   3. **Members →** choose the group **→ Register a member.** Fill in their name, birthdate, gender, email and mobile, then
+      **Register**. They get an email with a link to set their password. The link expires, so tell them to use it soon.
+   4. Open their name in Members. Under **Status and role**, set **Role** and choose **Save**. Add a reason if you like; it's
+      kept in the audit log, and they get a notification.
+
+      | Role | Who can give it | What they can do |
+      |---|---|---|
+      | Super Admin | Super Admin | Everything, including Settings, the audit log and managing Admins. Keep it to 1–3 people. |
+      | Admin | Super Admin | Church-wide: all groups and reports, church-wide events, promoting Members to Leaders. |
+      | Leader | Super Admin or Admin | One cell group: registers members, takes attendance, reviews devotions. |
+
+   5. Admins and Super Admins must enrol an authenticator app the next time they sign in. They can't skip it.
+   6. To make someone lead a group, give them the Leader role (or higher) first, then **Groups →** the group **→ Leader**.
+
+   If someone loses their authenticator, an Admin or Super Admin opens them in Members and chooses **Reset sign-in code**.
+   Their next sign-in asks them to enrol again. To take a role away, set it back to Member the same way; it applies on their next request.
+3. **Smoke-test accounts.** Using step 2, register one leader and one admin who aren't real members. Sign in as that admin. On
+   the authenticator step, type the key the page shows instead of scanning it, and save the key. That key is
    `SMOKE_ADMIN_TOTP_SECRET`.
 
 ## Part 5 — Automatic deploys (GitHub)
