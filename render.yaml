@@ -21,7 +21,7 @@
 projects:
   - name: timecheck
     environments:
-      - name: production
+      - name: Production # must match the dashboard environment that holds timecheck-secrets-staging, exactly
         envVarGroups:
           - name: timecheck-shared-staging
             envVars:
