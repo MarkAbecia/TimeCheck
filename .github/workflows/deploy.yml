@@ -24,7 +24,8 @@ jobs:
     steps:
       - name: Trigger Render deploys
         run: |
-          for hook in "$WEB_HOOK" "$API_HOOK" "$WORKER_HOOK"; do curl -fsS -X POST "$hook"; done
+          # The Worker hook is unset on the free tier, where the Worker runs inside the API service.
+          for hook in "$WEB_HOOK" "$API_HOOK" "$WORKER_HOOK"; do if [ -n "$hook" ]; then curl -fsS -X POST "$hook"; fi; done
         env:
           WEB_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
           API_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_API }}

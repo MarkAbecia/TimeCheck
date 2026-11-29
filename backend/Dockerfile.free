@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# Render free tier (no background workers): the API and the Worker run as two processes in one web service.
+# The Worker is unchanged, so jobs keep their all-churches tenant scope. They run only while the service is awake.
+# shortcut: tags not digests; pin @sha256 digests before the first production deploy (§12).
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY Directory.Build.props TimeCheck.sln ./
+COPY src/ src/
+RUN dotnet publish src/TimeCheck.Api/TimeCheck.Api.csproj -c Release -o /app/api --no-self-contained \
+ && dotnet publish src/TimeCheck.Worker/TimeCheck.Worker.csproj -c Release -o /app/worker --no-self-contained
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app/api
+# Workstation GC: two .NET processes share a 512 MB free instance.
+ENV ASPNETCORE_URLS=http://+:8080 DOTNET_RUNNING_IN_CONTAINER=true DOTNET_gcServer=0
+COPY --from=build /app /app
+USER $APP_UID
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+# With arguments (create-super-admin) only the API runs. Otherwise both start, and if either exits the container
+# exits too, so Render restarts it instead of leaving the API up with no jobs running.
+ENTRYPOINT ["bash", "-c", "[ $# -gt 0 ] && exec dotnet TimeCheck.Api.dll \"$@\"; (cd /app/worker && exec dotnet TimeCheck.Worker.dll) & dotnet TimeCheck.Api.dll & wait -n; exit $?", "entrypoint"]

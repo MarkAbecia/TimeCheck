@@ -135,25 +135,24 @@ and groups the tests created.
 
 ## 9. Check the production images (optional, before a deploy)
 
-Render builds the same three Dockerfiles. Building and running them here catches a broken image before it reaches Render.
+Render builds the same two Dockerfiles: `backend/Dockerfile.free` (the API and the Worker in one container, for the free
+tier) and `frontend/Dockerfile`. Building and running them here catches a broken image before it reaches Render.
+(`Dockerfile.api` and `Dockerfile.worker` are the separate images for paid plans later.)
 
 **Build:**
 
 ```powershell
-docker build -t tc-api:check -f backend/Dockerfile.api backend
-docker build -t tc-worker:check -f backend/Dockerfile.worker backend
+docker build -t tc-free:check -f backend/Dockerfile.free backend
 docker build -t tc-web:check frontend
 ```
 
-**Settings.** Create three files in `misc/docker/`. The `.env.*` names are git-ignored, so the values stay off GitHub.
+**Settings.** Create two files in `misc/docker/`. The `.env.*` names are git-ignored, so the values stay off GitHub.
 
 - `misc/docker/.env.api`: `ASPNETCORE_ENVIRONMENT=Production`, `PORT=8080`, then every value from
   `backend/src/TimeCheck.Api/appsettings.Development.json` and your user-secrets, written as `Section__Key=value`
   (for example `Auth__SupabaseUrl=http://127.0.0.1:55421`, `Encryption__Keys__1=…`, `Cors__AllowedOrigins__0=http://localhost:13000`,
-  `Notifications__AppUrl=http://localhost:13000`, `Redis__Configuration=127.0.0.1:6379`). Set
-  `Notifications__Email__Provider=none` and `Ai__Provider=none`, as Render does.
-- `misc/docker/.env.worker`: the same as `.env.api`, plus `ConnectionStrings__Hangfire` (same value as `Default`) and
-  `ASPNETCORE_URLS=http://+:8081`, so it doesn't take the API's port.
+  `Notifications__AppUrl=http://localhost:13000`, `Redis__Configuration=127.0.0.1:6379`), plus `ConnectionStrings__Hangfire`
+  (same value as `Default`) for the Worker. Set `Notifications__Email__Provider=none` and `Ai__Provider=none`, as Render does.
 - `misc/docker/.env.web`: `PORT=3000`, `APP_URL=http://localhost:13000`, `SUPABASE_URL=http://127.0.0.1:55421`,
   `SUPABASE_PUBLISHABLE_KEY=…`, `API_URL=127.0.0.1:8080`, `REDIS_URL=redis://127.0.0.1:6379`, `CHURCH_NAME=TimeCheck`.
 
@@ -163,12 +162,12 @@ address.
 
 ```powershell
 docker run -d --name tc-relay -p 13000:3000 -p 18080:8080 -v "${PWD}/misc/docker:/r" node:24-alpine node /r/relay.js
-docker run -d --name tc-api --network container:tc-relay --env-file misc/docker/.env.api tc-api:check
-docker run -d --name tc-worker --network container:tc-relay --env-file misc/docker/.env.worker tc-worker:check
+docker run -d --name tc-api --network container:tc-relay --env-file misc/docker/.env.api tc-free:check
 docker run -d --name tc-web --network container:tc-relay --env-file misc/docker/.env.web tc-web:check
 ```
 
-**Check.** Both health checks should answer 200, then run the deploy smoke tests against the containers:
+**Check.** Both health checks should answer 200, and `docker logs tc-api` should show the Worker's jobs
+(`deliver-notifications` every minute). Then run the deploy smoke tests against the containers:
 
 ```powershell
 curl.exe -i http://localhost:18080/health/ready
@@ -179,13 +178,13 @@ cd frontend; $env:SMOKE_BASE_URL="http://localhost:13000"; $env:SMOKE_LEADER_EMA
 **The setup command.** This should refuse with "already has a Super Admin", because the seed church has one:
 
 ```powershell
-docker run --rm --network container:tc-relay --env-file misc/docker/.env.api tc-api:check create-super-admin --email x@example.test --first-name A --last-name B --gender MALE --birthdate 1990-01-01
+docker run --rm --network container:tc-relay --env-file misc/docker/.env.api tc-free:check create-super-admin --email x@example.test --first-name A --last-name B --gender MALE --birthdate 1990-01-01
 ```
 
 **Clean up:**
 
 ```powershell
-docker rm -f tc-web tc-worker tc-api tc-relay
+docker rm -f tc-web tc-api tc-relay
 ```
 
 ## 10. Everyday tasks

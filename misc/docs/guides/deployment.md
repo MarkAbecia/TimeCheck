@@ -1,18 +1,27 @@
 # Deploy TimeCheck (Render + Supabase) and change its configuration
 
-There are two environments, **staging** and **production**. Each one has its own Supabase project, Render services, Redis and
-keys. Set up staging completely, deploy it and test it, then repeat for production with the `-production` names and **new**
-keys.
+For now there is one environment, **staging**, on Render's free tier. Production comes later on paid plans, with its own Supabase
+project, services and **new** keys. The paid Blueprint (separate Worker, private API) is in git history at `9f0652f`.
 
 What runs where:
 
 | Piece | Where | Built from |
 |---|---|---|
 | Database, sign-in, file storage | Supabase project | `database/supabase/migrations` |
-| Web app (Next.js) | Render web service `timecheck-web-<env>` | `frontend/Dockerfile` |
-| API (.NET) | Render web service `timecheck-api-<env>` (private to the web app) | `backend/Dockerfile.api` |
-| Worker (background jobs) | Render worker `timecheck-worker-<env>` | `backend/Dockerfile.worker` |
-| Cache and rate limits | Render Key Value `timecheck-redis-<env>` | — |
+| Web app (Next.js) | Render free web service `timecheck-web-staging` | `frontend/Dockerfile` |
+| API (.NET) **and** Worker (background jobs) | Render free web service `timecheck-api-staging`, both processes in one container | `backend/Dockerfile.free` |
+| Cache and rate limits | Render free Key Value `timecheck-redis-staging` | — |
+
+What the free tier means for the app:
+
+- **Sleep.** Each service spins down after 15 minutes without requests. The next visit waits about a minute while it wakes.
+- **Jobs only run while the API is awake.** Reminders, notification delivery and report exports pause while it sleeps and
+  catch up when it wakes. Event generation also runs at every start, so upcoming events still appear.
+- **The API is public.** Free services can't receive private network traffic, so the web app calls the API's
+  `onrender.com` URL. Every endpoint still requires sign-in.
+- **750 free hours a month** are shared by the whole Render workspace. A sleeping service uses none. Free services are
+  suspended for the rest of the month once the hours run out.
+- **No Shell, no scaling.** One instance each, and commands such as `create-super-admin` run from your machine (Part 4).
 
 Render builds the Docker images itself from the repository. To check an image before deploying, build and run it locally
 (`local-setup.md` §9). The quick-reference version of this page is `../runbooks/deploy-and-rollback.md`.
@@ -83,32 +92,45 @@ Render builds the Docker images itself from the repository. To check an image be
    A connection string in Npgsql form looks like this:
    `Host=aws-0-ap-southeast-1.pooler.supabase.com;Port=6543;Database=postgres;Username=timecheck_api.<ref>;Password=<pw>;SSL Mode=Require;Max Auto Prepare=0;No Reset On Close=true`
 
-## Part 3 — Render Blueprint
+## Part 3 — Render Blueprint (free tier)
 
 1. Push `main` to GitHub.
 2. In Render, go to **New → Blueprint**, connect `MarkAbecia/TimeCheck` and choose `render.yaml`. Optionally, check it first
-   with `render blueprints validate render.yaml` (Render CLI 2.7+).
-3. Render asks once for the values marked `sync: false`. Until you add a custom domain, the web URL is
-   `https://timecheck-web-staging.onrender.com`.
+   with `render blueprints validate render.yaml` (Render CLI 2.7+). Every service in it is `plan: free`, so Render shows no
+   monthly cost. If it asks for a payment method, it's for usage beyond the free limits; without one, Render suspends free
+   services instead of charging.
+3. Render asks once for the values marked `sync: false`. Until you add a custom domain, the URLs are:
+   - web URL: `https://timecheck-web-staging.onrender.com`
+   - API URL: `https://timecheck-api-staging.onrender.com`
+
+   If a name is taken, Render adds a suffix. Check both URLs on each service's page and use the real ones.
 
    | Service | Key | Value |
    |---|---|---|
    | web | `APP_URL` | web URL |
    | web | `SUPABASE_URL` | Project URL |
    | web | `SUPABASE_PUBLISHABLE_KEY` | Publishable key |
+   | web | `API_URL` | API URL (free services can't use the private network) |
    | api | `Cors__AllowedOrigins__0` | web URL |
-   | api, worker | `Notifications__AppUrl` | web URL |
+   | api | `Notifications__AppUrl` | web URL |
 
-4. Apply. Render creates Redis and the three services and builds the images. The API counts as up once `/health/ready` passes,
-   meaning the database and Redis are both reachable. The web app counts as up once `/api/health` passes.
-5. **Copy each service's deploy hook URL** from Settings → Deploy Hook, for web, API and Worker. The hooks are secrets.
+4. Apply. Render creates the free Redis and the two web services and builds the images. The API service runs the Worker
+   alongside it. It counts as up once `/health/ready` passes, meaning the database and Redis are both reachable. The web app
+   counts as up once `/api/health` passes. The first build can take 10 minutes or more on free build minutes.
+5. **Copy each service's deploy hook URL** from Settings → Deploy Hook, for web and API. There is no Worker hook on the free
+   tier. The hooks are secrets.
 
 ## Part 4 — First accounts
 
-1. **First Super Admin.** In the API service, open **Shell** and run:
+1. **First Super Admin.** Free services have no Shell, so run the command from your machine with the same image Render
+   builds. Put the API service's settings in `misc/docker/.env.staging`: every key from the secrets group and the shared group,
+   plus `Notifications__AppUrl` (the web URL). The `.env.*` names are git-ignored. Use `Redis__Configuration=localhost:6379`,
+   because the command doesn't need Render's Redis. Then, from the repo root:
+   ```powershell
+   docker build -t tc-free -f backend/Dockerfile.free backend
+   docker run --rm --env-file misc/docker/.env.staging tc-free create-super-admin --email <email> --first-name <name> --last-name <name> --gender MALE|FEMALE --birthdate yyyy-MM-dd
    ```
-   dotnet TimeCheck.Api.dll create-super-admin --email <email> --first-name <name> --last-name <name> --gender MALE|FEMALE --birthdate yyyy-MM-dd
-   ```
+   Delete `misc/docker/.env.staging` afterwards, or keep it only in the password manager.
    The invite email arrives. Set a password from the link, accept the privacy notice and enrol an authenticator. The command
    refuses once the church has a Super Admin, so add everyone else in the app.
 2. **Smoke-test accounts.** Register one leader and one admin who aren't real members. Sign in as that admin. On the
@@ -123,7 +145,7 @@ Render builds the Docker images itself from the repository. To check an image be
    | Kind | Name | Value |
    |---|---|---|
    | secret | `SUPABASE_DB_URL` | Direct connection URL, as `postgres` |
-   | secret | `RENDER_DEPLOY_HOOK_WEB`, `RENDER_DEPLOY_HOOK_API`, `RENDER_DEPLOY_HOOK_WORKER` | Hook URLs from Part 3 |
+   | secret | `RENDER_DEPLOY_HOOK_WEB`, `RENDER_DEPLOY_HOOK_API` | Hook URLs from Part 3. Leave `RENDER_DEPLOY_HOOK_WORKER` unset on the free tier; the workflow skips it. |
    | secret | `SMOKE_LEADER_EMAIL`, `SMOKE_LEADER_PASSWORD` | Smoke leader |
    | secret | `SMOKE_ADMIN_EMAIL`, `SMOKE_ADMIN_PASSWORD`, `SMOKE_ADMIN_TOTP_SECRET` | Smoke admin |
    | variable | `SMOKE_BASE_URL` | web URL |
@@ -136,10 +158,10 @@ Render builds the Docker images itself from the repository. To check an image be
      ```powershell
      git tag v1.0.0; git push origin v1.0.0
      ```
-4. After the first deploy, check the Worker's logs for 2 minutes: `deliver-notifications` and `report-exports` should run every
-   minute without errors.
+4. After the first deploy, open the web app (so the API is awake) and check the API service's logs for 2 minutes. The Worker
+   logs there too: `deliver-notifications` and `report-exports` should run every minute without errors.
 
-## Part 6 — Custom domain (production)
+## Part 6 — Custom domain (production, paid plans)
 
 1. Web service → Settings → Custom Domains → add `timecheck.<your domain>`, then create the DNS record Render shows.
 2. Change every place that holds the web URL to the new domain: `APP_URL` (web), `Cors__AllowedOrigins__0` and
@@ -166,9 +188,9 @@ First find where the setting lives. There are five places:
 |---|---|
 | Change age groups, retention, devotion times or AI thresholds | Sign in as Super Admin → Settings. |
 | Change the church name shown in the app | Web service → `CHURCH_NAME` → Save and deploy. |
-| See more detail in the logs | API or Worker → add `Serilog__MinimumLevel__Default` = `Debug` → Save and deploy. Set it back to `Information` afterwards, because debug logging is noisy. |
+| See more detail in the logs | API service (it holds the Worker too) → add `Serilog__MinimumLevel__Default` = `Debug` → Save and deploy. Set it back to `Information` afterwards, because debug logging is noisy. |
 | Send traces and metrics to a monitoring tool | API → add `OTEL_EXPORTER_OTLP_ENDPOINT` (plus `OTEL_EXPORTER_OTLP_HEADERS` if the tool needs a key). |
-| Handle the Sunday peak | `render.yaml` → raise `numInstances` on `timecheck-web-*` and `timecheck-api-*` (or pick a bigger `plan`) → push. All three services are stateless. Keep a single Worker. |
+| Handle the Sunday peak | Not possible on the free tier (one instance each). Move to paid plans first: restore the paid Blueprint from `9f0652f`, then raise `numInstances` on `timecheck-web-*` and `timecheck-api-*` → push. Keep a single Worker. |
 | Move to a new domain | Part 6, step 2. |
 | Make everyone accept a new privacy notice | Change the notice text in code. Set `Auth__PrivacyConsentVersion` on the API to a new value (for example `2027-03`) in the same release. Everyone is asked again at their next sign-in. |
 | Change sign-in rules (password length, MFA) | Supabase → Authentication. Also update `database/supabase/config.toml`, so local matches. |
@@ -195,8 +217,8 @@ missing or isn't a URL.
 
 ## Roll back
 
-1. **Code:** in Render, open each of API, Worker and web, and redeploy its previous successful deploy. Roll the API and the Worker
-   back together.
+1. **Code:** in Render, open the API and the web service, and redeploy each one's previous successful deploy. The API service
+   holds the Worker, so they roll back together. The free tier keeps only the two most recent previous deploys.
 2. **Migrations:** don't roll them back. They are written so that the previous release runs on the new schema. Fix a bad
    migration with a new forward one.
 3. **Bad data:** use a reviewed SQL fix. Restore from a backup only as a last resort (`../runbooks/restore-backup.md`).
