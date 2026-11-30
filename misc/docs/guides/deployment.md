@@ -68,7 +68,11 @@ Render builds the Docker images itself from the repository. To check an image be
 1. **Generate the keys.** Generate each key fresh for each environment and save a copy in the password manager. If the encryption
    keys are lost, the encrypted member data is lost with them.
    ```powershell
-   [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+   $bytes = New-Object byte[] 32
+   $rng.GetBytes($bytes)
+   [Convert]::ToBase64String($bytes)
+   $rng.Dispose()
    ```
    Run that twice, once for `Encryption__Keys__1` and once for `Encryption__BlindIndexKey`. Then generate the web push pair:
    ```powershell
@@ -159,6 +163,27 @@ Render builds the Docker images itself from the repository. To check an image be
 3. **Smoke-test accounts.** Using step 2, register one leader and one admin who aren't real members. Sign in as that admin. On
    the authenticator step, type the key the page shows instead of scanning it, and save the key. That key is
    `SMOKE_ADMIN_TOTP_SECRET`.
+4. **Replace a Super Admin (same email).** For example, when the first one was created with the wrong name or birthdate.
+   Nobody can change their own name or birthdate, and two accounts can't share an email, so a temporary second Super Admin
+   does the swap. It all happens in the app, with no SQL and no `create-super-admin`. You need a second email you can receive
+   mail at; a Gmail alias such as `yourname+temp@gmail.com` works.
+   1. **Make a temporary Super Admin.** Signed in as the current Super Admin (with your code): if there's no group yet,
+      **Groups → New group** (for example "Staff"). Then **Members →** that group **→ Register a member** with the temporary
+      email, open them, and set **Status and role → Role: Super Admin → Save**.
+   2. **Set it up.** From the invite sent to the temporary email: set a password, accept the privacy notice, enrol an
+      authenticator.
+   3. **Remove the old Super Admin.** Signed in as the temporary one: **Members →** the old Super Admin **→ Account and data →
+      Deactivate**, then **Erase their data**. That frees the email and deletes their sign-in. **It can't be undone.** Their
+      attendance stays in reports as "Removed member".
+   4. **Create the new Super Admin.** Still as the temporary one: **Register a member** with the original email and the right
+      details, then **Role: Super Admin → Save**. From the invite: set a password, accept the notice, enrol an authenticator.
+   5. **Remove the temporary account.** Signed in as the new Super Admin: open the temporary account → **Deactivate → Erase
+      their data**.
+
+   Keep this order, so that at every point one Super Admin can sign in. Don't erase the temporary account until the new one
+   has signed in with its authenticator. If an invite is slow to arrive, Supabase's built-in email sends only a few an hour:
+   wait, check spam, or set up custom SMTP (Part 1, step 6). To fix only a nickname, mobile or address, no swap is needed:
+   change them on your own profile.
 
 ## Part 5 — Automatic deploys (GitHub)
 
