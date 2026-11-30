@@ -35,7 +35,7 @@ projects:
                 value: none # ADR 0006: off until a provider is chosen
         services:
           - type: web
-            name: timecheck-web
+            name: timecheck-web-staging
             plan: free
             runtime: docker
             region: singapore
@@ -50,19 +50,19 @@ projects:
                 value: "3000"
               - key: CHURCH_NAME
                 value: TimeCheck
-              - key: APP_URL # this service's public URL, e.g. https://timecheck-web.onrender.com
+              - key: APP_URL # this service's public URL, e.g. https://timecheck-web-staging.onrender.com
                 sync: false
               - key: SUPABASE_URL
                 sync: false
               - key: SUPABASE_PUBLISHABLE_KEY # the publishable key, never the secret one
                 sync: false
-              - key: API_URL # the API's public URL, e.g. https://timecheck-api.onrender.com
+              - key: API_URL # the API's public URL, e.g. https://timecheck-api-staging.onrender.com
                 sync: false
               - key: REDIS_URL # the shared Key Value's internal URL (redis://red-…:6379)
                 sync: false
 
           - type: web # API and Worker in one container (backend/Dockerfile.free)
-            name: timecheck-api
+            name: timecheck-api-staging
             plan: free
             runtime: docker
             region: singapore
