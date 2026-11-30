@@ -1,5 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+
+// Redirects are built from APP_URL (lib/server/env), not the request URL.
+Object.assign(process.env, {
+  APP_URL: "http://localhost",
+  SUPABASE_URL: "http://supabase.test",
+  SUPABASE_PUBLISHABLE_KEY: "k",
+  API_URL: "http://api.test",
+});
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
 import { nextOnboardingStep, type Me } from "./onboarding";

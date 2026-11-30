@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { gotrue, type AuthSession } from "@/lib/server/gotrue";
 import { ACCESS_COOKIE, REFRESH_COOKIE, clearSession, isStale, readClaims, writeSession } from "@/lib/server/tokens";
+import { appUrl } from "@/lib/server/env";
 
 const storageOrigin = () => {
   try {
@@ -40,7 +41,7 @@ export async function proxy(request: NextRequest) {
   const signedIn = !isStale(readClaims(access));
 
   if (!signedIn && !isPublic(path)) {
-    const login = new URL("/login", request.url);
+    const login = appUrl("/login");
     if (path !== "/") login.searchParams.set("next", `${path}${request.nextUrl.search}`);
     const res = NextResponse.redirect(login);
     if (refreshToken) clearSession(res.cookies); // a refresh token that no longer works is dead weight
@@ -54,7 +55,7 @@ export async function proxy(request: NextRequest) {
     return res;
   }
   if (signedIn && path === "/login") {
-    const res = NextResponse.redirect(new URL("/", request.url));
+    const res = NextResponse.redirect(appUrl("/"));
     if (refreshed) writeSession(res.cookies, refreshed);
     return res;
   }

@@ -19,3 +19,6 @@ export function env() {
   cached ??= schema.parse(process.env);
   return cached;
 }
+
+/** An absolute URL on this app. Behind a proxy `req.url` names the container's bind address (0.0.0.0:3000), not the public host. */
+export const appUrl = (path: string) => new URL(path, env().APP_URL);
