@@ -50,6 +50,19 @@ internal static class Members
             groupId, groupName, u.IsActive);
     }
 
+    /// <summary>
+    /// The sign-in account for a new TimeCheck person. Supabase Auth is shared by every app on the project (ADR 0010), so
+    /// someone who already signs in to another app keeps that account and isn't invited again. Invited is true only for a
+    /// new account, which the caller removes again if saving fails.
+    /// </summary>
+    public static async Task<(Guid Id, bool Invited)> SignInAccount(IAppDbContext db, IAuthAdmin authAdmin, string email, CancellationToken ct)
+    {
+        if (await db.FindAuthUserByEmailAsync(email, ct) is not { } existing) return (await authAdmin.InviteUserAsync(email, ct), true);
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.AuthUserId == existing, ct))
+            throw new ConflictException("An account with this email already exists.");
+        return (existing, false);
+    }
+
     /// <summary>Today in the church's timezone (birthdays, join dates and membership dates are local dates).</summary>
     public static async Task<DateOnly> Today(IAppDbContext db, Guid churchId, TimeProvider clock, CancellationToken ct)
     {
@@ -159,9 +172,9 @@ public sealed class RegisterMemberHandler(
             r.Status ?? MemberStatus.NEW_MEMBER, me.AppUserId);
 
         // The invite is outside the transaction: if saving fails, the new sign-in account is removed again.
-        var authUserId = await authAdmin.InviteUserAsync(email, ct);
-        uow.OnRollback(() => authAdmin.DeleteUserAsync(authUserId, CancellationToken.None));
-        user.LinkAuthUser(authUserId);
+        var (authUserId, invited) = await Members.SignInAccount(db, authAdmin, email, ct);
+        if (invited) uow.OnRollback(() => authAdmin.DeleteUserAsync(authUserId, CancellationToken.None));
+        user.LinkAuthUser(authUserId, hasPassword: !invited);
 
         db.Users.Add(user);
         db.GroupMemberships.Add(GroupMembership.Start(me.ChurchId, r.GroupId, user.Id, user.JoinedOn));

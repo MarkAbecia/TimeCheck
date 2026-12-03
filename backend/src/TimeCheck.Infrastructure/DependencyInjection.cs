@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Npgsql.NameTranslation;
 using StackExchange.Redis;
@@ -29,17 +30,17 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>((sp, o) => o
             .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), npgsql =>
             {
-                npgsql.MapEnum<UserRole>("user_role", "public", NullTranslator);
-                npgsql.MapEnum<MemberStatus>("member_status", "public", NullTranslator);
-                npgsql.MapEnum<Gender>("gender", "public", NullTranslator);
-                npgsql.MapEnum<EventCategory>("event_category", "public", NullTranslator);
-                npgsql.MapEnum<EventCadence>("event_cadence", "public", NullTranslator);
-                npgsql.MapEnum<EventScope>("event_scope", "public", NullTranslator);
-                npgsql.MapEnum<AttendanceStatus>("attendance_status", "public", NullTranslator);
-                npgsql.MapEnum<DevotionSlot>("devotion_slot", "public", NullTranslator);
-                npgsql.MapEnum<AiStatus>("ai_status", "public", NullTranslator);
-                npgsql.MapEnum<InviteStatus>("invite_status", "public", NullTranslator);
-                npgsql.MapEnum<ReportJobStatus>("report_job_status", "public", NullTranslator);
+                npgsql.MapEnum<UserRole>("user_role", "timecheck", NullTranslator);
+                npgsql.MapEnum<MemberStatus>("member_status", "timecheck", NullTranslator);
+                npgsql.MapEnum<Gender>("gender", "timecheck", NullTranslator);
+                npgsql.MapEnum<EventCategory>("event_category", "timecheck", NullTranslator);
+                npgsql.MapEnum<EventCadence>("event_cadence", "timecheck", NullTranslator);
+                npgsql.MapEnum<EventScope>("event_scope", "timecheck", NullTranslator);
+                npgsql.MapEnum<AttendanceStatus>("attendance_status", "timecheck", NullTranslator);
+                npgsql.MapEnum<DevotionSlot>("devotion_slot", "timecheck", NullTranslator);
+                npgsql.MapEnum<AiStatus>("ai_status", "timecheck", NullTranslator);
+                npgsql.MapEnum<InviteStatus>("invite_status", "timecheck", NullTranslator);
+                npgsql.MapEnum<ReportJobStatus>("report_job_status", "timecheck", NullTranslator);
             })
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
@@ -49,12 +50,13 @@ public static class DependencyInjection
         services.AddSingleton<RedisRateLimiter>();
         services.AddSingleton<IReportCache, RedisReportCache>();
 
-        services.AddHttpClient<IAuthAdmin, SupabaseAuthAdmin>(http =>
+        services.AddHttpClient<IAuthAdmin, SupabaseAuthAdmin>((http, sp) =>
         {
             http.BaseAddress = new Uri($"{(config["Auth:SupabaseUrl"] ?? "http://localhost").TrimEnd('/')}/");
             // Read lazily so the API still starts (and tests run) without the key; calls then fail with 401.
             http.DefaultRequestHeaders.Add("apikey", config["Auth:ServiceRoleKey"] ?? "");
             http.Timeout = TimeSpan.FromSeconds(10);
+            return new SupabaseAuthAdmin(http, sp.GetRequiredService<ILogger<SupabaseAuthAdmin>>(), config["Notifications:AppUrl"] ?? "http://localhost:3400");
         });
         services.AddHttpClient<IFileStorage, SupabaseStorage>(http =>
         {
@@ -106,17 +108,17 @@ public static class DependencyInjection
     {
         var b = new NpgsqlDataSourceBuilder(connectionString);
         // Enums must be mapped on the data source too, not only in the EF model.
-        b.MapEnum<UserRole>("public.user_role", NullTranslator);
-        b.MapEnum<MemberStatus>("public.member_status", NullTranslator);
-        b.MapEnum<Gender>("public.gender", NullTranslator);
-        b.MapEnum<EventCategory>("public.event_category", NullTranslator);
-        b.MapEnum<EventCadence>("public.event_cadence", NullTranslator);
-        b.MapEnum<EventScope>("public.event_scope", NullTranslator);
-        b.MapEnum<AttendanceStatus>("public.attendance_status", NullTranslator);
-        b.MapEnum<DevotionSlot>("public.devotion_slot", NullTranslator);
-        b.MapEnum<AiStatus>("public.ai_status", NullTranslator);
-        b.MapEnum<InviteStatus>("public.invite_status", NullTranslator);
-        b.MapEnum<ReportJobStatus>("public.report_job_status", NullTranslator);
+        b.MapEnum<UserRole>("timecheck.user_role", NullTranslator);
+        b.MapEnum<MemberStatus>("timecheck.member_status", NullTranslator);
+        b.MapEnum<Gender>("timecheck.gender", NullTranslator);
+        b.MapEnum<EventCategory>("timecheck.event_category", NullTranslator);
+        b.MapEnum<EventCadence>("timecheck.event_cadence", NullTranslator);
+        b.MapEnum<EventScope>("timecheck.event_scope", NullTranslator);
+        b.MapEnum<AttendanceStatus>("timecheck.attendance_status", NullTranslator);
+        b.MapEnum<DevotionSlot>("timecheck.devotion_slot", NullTranslator);
+        b.MapEnum<AiStatus>("timecheck.ai_status", NullTranslator);
+        b.MapEnum<InviteStatus>("timecheck.invite_status", NullTranslator);
+        b.MapEnum<ReportJobStatus>("timecheck.report_job_status", NullTranslator);
         return b.Build();
     }
 

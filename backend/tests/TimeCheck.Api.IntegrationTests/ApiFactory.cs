@@ -117,7 +117,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task<T?> Scalar<T>(string sql)
     {
-        await using var conn = new NpgsqlConnection(_pg.GetConnectionString());
+        // Tests name tables without a schema; TimeCheck's live in `timecheck` (ADR 0010).
+        await using var conn = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(_pg.GetConnectionString()) { SearchPath = "timecheck,public" }.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         var result = await cmd.ExecuteScalarAsync();
@@ -156,19 +157,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>A second tenant, to prove church scoping.</summary>
     private const string OtherChurchSql = """
         do $$
-        declare cid uuid := public.create_church('Other Church');
+        declare cid uuid := timecheck.create_church('Other Church');
         begin
           insert into auth.users (id, email) values ('30000000-0000-0000-0000-000000000099', 'other@example.test');
-          insert into public.app_users (id, church_id, auth_user_id, role, first_name, last_name, gender, birthdate_enc, name_birthdate_bidx, email,
+          insert into timecheck.app_users (id, church_id, auth_user_id, role, first_name, last_name, gender, birthdate_enc, name_birthdate_bidx, email,
                                        must_change_password, privacy_consent_version, privacy_consent_at)
           values ('10000000-0000-0000-0000-000000000099', cid, '30000000-0000-0000-0000-000000000099', 'ADMIN', 'Other', 'Admin', 'MALE', 'v1:unused', 'x', 'other@example.test',
                   false, '2026-11', now());
 
           insert into auth.users (id, email) values ('30000000-0000-0000-0000-000000000077', 'newcomer@timecheck.test');
-          insert into public.app_users (id, church_id, auth_user_id, role, first_name, last_name, gender, birthdate_enc, name_birthdate_bidx, email)
+          insert into timecheck.app_users (id, church_id, auth_user_id, role, first_name, last_name, gender, birthdate_enc, name_birthdate_bidx, email)
           select '10000000-0000-0000-0000-000000000077', church_id, '30000000-0000-0000-0000-000000000077', 'MEMBER', 'New', 'Comer', 'FEMALE',
                  birthdate_enc, 'newcomer-bidx', 'newcomer@timecheck.test'
-          from public.app_users where id = '10000000-0000-0000-0000-000000000004';
+          from timecheck.app_users where id = '10000000-0000-0000-0000-000000000004';
         end $$;
         """;
 }

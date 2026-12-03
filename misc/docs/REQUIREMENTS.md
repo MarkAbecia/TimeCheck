@@ -488,6 +488,10 @@ Mobile-first: design and build at 360 px wide first, then enhance upward.
 
 ## 12. Deployment (Render + GitHub)
 
+> **Free tier (2026-12-03):** hosting moved to Cloudflare Workers (web), an Oracle Cloud Always Free VM (API + Worker),
+> a Supabase project shared with other apps (schema `timecheck`) and Aiven Valkey, deployed by `deploy.yml`. See ADR 0010 and
+> `guides/deployment.md`. The Render description below applies again only if the paid Render setup comes back.
+
 - `render.yaml` Blueprint at the repo root defines:
   - `timecheck-web`: Docker web service from `frontend/Dockerfile` (Next.js `output: 'standalone'`).
   - `timecheck-api`: Docker web service from `backend/Dockerfile.api`, health check `/health/ready`.

@@ -28,6 +28,6 @@ test("a leader filters a report, exports it as CSV and finds it under their expo
   await expectAccessible(page);
 
   // Due now, so a running Worker deletes the file and marks it expired within a minute.
-  sql(`update public.report_jobs set expires_at = now() - interval '1 minute'
-       where status = 'DONE' and requested_by = (select id from public.app_users where email = '${LEADER}');`);
+  sql(`update timecheck.report_jobs set expires_at = now() - interval '1 minute'
+       where status = 'DONE' and requested_by = (select id from timecheck.app_users where email = '${LEADER}');`);
 });

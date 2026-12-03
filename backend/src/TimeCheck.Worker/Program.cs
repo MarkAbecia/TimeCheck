@@ -39,7 +39,7 @@ var hangfireConnection = builder.Configuration.GetConnectionString("Hangfire")
 builder.Services.AddHangfire(c => c
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
-    .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(hangfireConnection), new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
+    .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(hangfireConnection), new PostgreSqlStorageOptions { SchemaName = "timecheck_hangfire" }));
 builder.Services.AddHangfireServer(o => o.WorkerCount = Math.Max(2, Environment.ProcessorCount));
 
 var host = builder.Build();

@@ -19,7 +19,8 @@ export function isSameOrigin(req: NextRequest) {
 }
 
 export function clientIp(req: NextRequest) {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  // Cloudflare sets cf-connecting-ip itself (Workers, and the tunnel on the VM); a client can't forge it.
+  return req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
 
 /** Rate-limit key parts are hashed so emails and IPs never sit in Redis in clear. */

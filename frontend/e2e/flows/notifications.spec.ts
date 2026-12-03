@@ -3,9 +3,9 @@ import { MEMBER, expectAccessible, signIn, sql } from "../helpers";
 
 // An "event changed" notice about a real upcoming church-wide event, titled "E2E " so teardown removes it.
 function queueForMember(title: string) {
-  sql(`insert into public.notifications (church_id, user_id, type, payload)
+  sql(`insert into timecheck.notifications (church_id, user_id, type, payload)
        select u.church_id, u.id, 'event.changed', jsonb_build_object('eventId', e.id, 'title', '${title}', 'startsAt', e.starts_at)
-       from public.app_users u, lateral (select id, starts_at from public.events where group_id is null and cancelled_at is null and starts_at > now()
+       from timecheck.app_users u, lateral (select id, starts_at from timecheck.events where group_id is null and cancelled_at is null and starts_at > now()
                                          order by starts_at limit 1) e
        where u.email = '${MEMBER}';`);
 }

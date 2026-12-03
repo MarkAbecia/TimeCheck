@@ -45,3 +45,8 @@ next-env.d.ts
 /test-results
 /playwright-report
 e2e/.auth/
+
+# cloudflare (OpenNext / wrangler)
+/.open-next/
+/.wrangler/
+.dev.vars

@@ -135,7 +135,8 @@ public sealed class PersonEraser(IAppDbContext db, IFileStorage storage, IAuthAd
         if (authUserId is { } id)
         {
             effects.Add(() => users.InvalidateAsync(id, CancellationToken.None));
-            effects.Add(() => authAdmin.DeleteUserAsync(id, CancellationToken.None));
+            // The sign-in account is shared by every app on the project (ADR 0010); another app may still need it.
+            if (!await db.AuthUserInOtherAppsAsync(id, ct)) effects.Add(() => authAdmin.DeleteUserAsync(id, CancellationToken.None));
         }
         return effects;
     }

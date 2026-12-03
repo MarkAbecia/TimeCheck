@@ -4,7 +4,14 @@ import { env } from "./env";
 
 let client: Redis | null | undefined;
 
+// Cloudflare Workers can't reuse a socket across requests, so there each check opens and closes its own connection.
+const perRequest = globalThis.navigator?.userAgent === "Cloudflare-Workers";
+
 function redis() {
+  if (perRequest) {
+    const url = env().REDIS_URL;
+    return url ? new Redis(url, { maxRetriesPerRequest: 1, lazyConnect: true, connectTimeout: 3000 }) : null;
+  }
   if (client !== undefined) return client;
   const url = env().REDIS_URL;
   client = url
@@ -29,6 +36,10 @@ export async function hit(key: string, limit: number, windowSeconds: number): Pr
   const r = redis();
   if (r) {
     try {
+      if (perRequest) {
+        r.on("error", () => {});
+        await r.connect();
+      }
       const k = `tc:bff:${key}`;
       const [[, count], [, ttl]] = (await r.multi().incr(k).ttl(k).exec()) as [[null, number], [null, number]];
       if (ttl < 0) await r.expire(k, windowSeconds);
@@ -38,6 +49,8 @@ export async function hit(key: string, limit: number, windowSeconds: number): Pr
       };
     } catch {
       return { allowed: true, retryAfter: 0 };
+    } finally {
+      if (perRequest) r.disconnect();
     }
   }
   const now = Date.now();

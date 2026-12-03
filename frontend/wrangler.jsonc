@@ -1,0 +1,15 @@
+// Cloudflare Workers (free plan) via OpenNext (ADR 0010). Build: `npm run cf:build`; the deploy workflow runs `wrangler deploy`.
+// Settings live as Worker secrets, set once per environment (misc/docs/guides/deployment.md, Part 3):
+//   APP_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, API_URL, REDIS_URL
+// GIT_COMMIT is passed at deploy time so /api/health reports the live commit.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "timecheck-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": { "CHURCH_NAME": "TimeCheck" }
+  // The custom domain (app.<your domain>) is attached once in the dashboard (guide Part 3); deploys leave it in place.
+}

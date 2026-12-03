@@ -443,6 +443,16 @@ Not done:
   deploys and the backup restore drill.
 - The k6 load test (run against staging). JS margins are thin (2–14 KB), so re-measure when a page gains a client component.
 
+### 2026-12-03 — Free-tier hosting and a shared Supabase project (ADR 0010)
+- Hosting moved off Render: web on Cloudflare Workers (OpenNext), API + Worker on an Oracle Always Free Arm VM behind a
+  Cloudflare Tunnel, Aiven Valkey, Resend for auth email. `deploy.yml` rewritten; `render.yaml` kept until cutover.
+- TimeCheck moved into the `timecheck` schema (Hangfire: `timecheck_hangfire`), files into the `timecheck` bucket; `platform`
+  schema holds central app roles (user/admin/super_admin), synced from `app_users` and added to tokens by a hook.
+- Migrations deploy through `database/migrate.sh` (per-app history), not `supabase db push`.
+- Checked: the migration on a copy of the old schema with seed data, the runner (fresh, re-run, take-over), `create-super-admin`
+  linking a shared account, `cf:build` and a dry-run upload (2 MiB gzipped). Not yet run: pgTAP (`003`), the API integration
+  tests and e2e (Docker was off), and anything on the real Cloudflare, Oracle, Aiven or Resend accounts.
+
 ## Known gaps / next
 - Phase 10:
   - Report titles, columns and scope lines come from the API in English, not from next-intl.

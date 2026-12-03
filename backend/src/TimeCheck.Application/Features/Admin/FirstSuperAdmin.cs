@@ -27,7 +27,7 @@ public sealed class FirstSuperAdmin(IAppDbContext db, IAuthAdmin authAdmin, Time
         {
             1 => churches[0],
             0 => throw new ConflictException(input.Church is null
-                ? "No church yet. Run select public.create_church('<name>', '<timezone>'); first."
+                ? "No church yet. Run select timecheck.create_church('<name>', '<timezone>'); first."
                 : $"No church named '{input.Church}'."),
             _ => throw new ConflictException("There's more than one church. Name one with --church."),
         };
@@ -43,8 +43,8 @@ public sealed class FirstSuperAdmin(IAppDbContext db, IAuthAdmin authAdmin, Time
         user.MakeFirstSuperAdmin();
 
         // The invite is outside the transaction: if saving fails, the new sign-in account is removed again.
-        var authUserId = await authAdmin.InviteUserAsync(email, ct);
-        user.LinkAuthUser(authUserId);
+        var (authUserId, invited) = await Members.Members.SignInAccount(db, authAdmin, email, ct);
+        user.LinkAuthUser(authUserId, hasPassword: !invited);
         db.Users.Add(user);
         db.AuditLogs.Add(AuditLog.Create(churchId, null, "member.first_super_admin", "app_user", user.Id.ToString(), null,
             JsonSerializer.Serialize(new { role = "SUPER_ADMIN" }), null, "setup command", null));
@@ -54,7 +54,7 @@ public sealed class FirstSuperAdmin(IAppDbContext db, IAuthAdmin authAdmin, Time
         }
         catch
         {
-            await authAdmin.DeleteUserAsync(authUserId, CancellationToken.None);
+            if (invited) await authAdmin.DeleteUserAsync(authUserId, CancellationToken.None);
             throw;
         }
         return user.Id;

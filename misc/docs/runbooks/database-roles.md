@@ -16,7 +16,7 @@ Connection strings:
 - Worker (`ConnectionStrings__Default` and `ConnectionStrings__Hangfire`): **session** mode (port 5432) or direct.
 
 Production bootstrap (once):
-1. SQL editor: `select public.create_church('<Church name>', 'Asia/Manila');`
+1. SQL editor: `select timecheck.create_church('<Church name>', 'Asia/Manila');`
 2. Once the API service is deployed, open its **Shell** in Render and create the first Super Admin (their real details;
    the birthdate is encrypted with this environment's keys, which is why plain SQL can't do this):
    ```

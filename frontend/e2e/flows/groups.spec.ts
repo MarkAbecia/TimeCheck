@@ -26,7 +26,7 @@ test("an admin creates a group, moves a member into it, makes them its leader, a
 
   const suffix = Date.now().toString(36);
   const name = `E2E Cell ${suffix}`;
-  const joshua = sql(`select id from public.cell_groups where name = 'Joshua Cell' limit 1;`);
+  const joshua = sql(`select id from timecheck.cell_groups where name = 'Joshua Cell' limit 1;`);
 
   // A new group, with no leader yet.
   await page.goto("/groups");
@@ -37,7 +37,7 @@ test("an admin creates a group, moves a member into it, makes them its leader, a
   const row = page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
   await expect(row).toContainText("No leader yet, 0 members");
   await expectAccessible(page);
-  const groupId = sql(`select id from public.cell_groups where name = '${name}';`);
+  const groupId = sql(`select id from timecheck.cell_groups where name = '${name}';`);
 
   // Someone to move, registered into Joshua Cell, then moved to the new group.
   const last = `Move${suffix}`;
@@ -46,7 +46,7 @@ test("an admin creates a group, moves a member into it, makes them its leader, a
   await groupForm.getByLabel("Group", { exact: true }).selectOption({ label: name });
   await groupForm.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`Saved Gabe ${last}.`)).toBeVisible({ timeout: 15_000 });
-  expect(sql(`select group_id from public.group_memberships where user_id = '${id}' and left_on is null;`)).toBe(groupId);
+  expect(sql(`select group_id from timecheck.group_memberships where user_id = '${id}' and left_on is null;`)).toBe(groupId);
 
   // Promoted to leader, with a reason; the change is recorded.
   const roleForm = page.locator("form").filter({ has: page.getByLabel("Role", { exact: true }) });
@@ -54,8 +54,8 @@ test("an admin creates a group, moves a member into it, makes them its leader, a
   await roleForm.getByLabel("Reason (optional)").fill("Leads the new cell");
   await roleForm.getByRole("button", { name: "Save" }).click();
   await expect(roleForm.getByRole("button", { name: "Save" })).toBeDisabled({ timeout: 15_000 }); // saved: the select matches again
-  expect(sql(`select role from public.app_users where id = '${id}';`)).toBe("LEADER");
-  expect(sql(`select to_role || '|' || reason from public.role_changes where user_id = '${id}' order by changed_at desc limit 1;`)).toBe(
+  expect(sql(`select role from timecheck.app_users where id = '${id}';`)).toBe("LEADER");
+  expect(sql(`select to_role || '|' || reason from timecheck.role_changes where user_id = '${id}' order by changed_at desc limit 1;`)).toBe(
     "LEADER|Leads the new cell",
   );
 
@@ -94,16 +94,16 @@ test("an admin creates a group, moves a member into it, makes them its leader, a
   await groupForm.getByLabel("Group", { exact: true }).selectOption({ label: "Joshua Cell" });
   await groupForm.getByRole("button", { name: "Save" }).click();
   await expect(groupForm.getByRole("button", { name: "Save" })).toBeDisabled({ timeout: 15_000 });
-  expect(sql(`select group_id from public.group_memberships where user_id = '${id}' and left_on is null;`)).toBe(joshua);
+  expect(sql(`select group_id from timecheck.group_memberships where user_id = '${id}' and left_on is null;`)).toBe(joshua);
 
   await page.goto("/groups");
   await renamedRow.getByRole("button", { name: "Archive" }).click();
   await renamedRow.getByRole("button", { name: "Yes, archive" }).click();
   await expect(renamedRow).toHaveCount(0, { timeout: 15_000 });
-  expect(sql(`select archived_at is not null from public.cell_groups where id = '${groupId}';`)).toBe("t");
+  expect(sql(`select archived_at is not null from timecheck.cell_groups where id = '${groupId}';`)).toBe("t");
   expect(
     sql(
-      `select string_agg(action, ',' order by occurred_at) from public.audit_logs where entity_id in ('${groupId}', '${id}') and action in ('group.create', 'group.update', 'group.archive', 'member.move', 'member.role_change');`,
+      `select string_agg(action, ',' order by occurred_at) from timecheck.audit_logs where entity_id in ('${groupId}', '${id}') and action in ('group.create', 'group.update', 'group.archive', 'member.move', 'member.role_change');`,
     ),
   ).toBe("group.create,member.move,member.role_change,group.update,group.update,member.move,group.archive");
 });

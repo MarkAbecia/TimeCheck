@@ -39,10 +39,16 @@ public sealed class AppDbContext(
     public void DiscardChanges() => ChangeTracker.Clear();
 
     public Task<int> PurgeAuditLogsAsync(Guid churchId, DateTimeOffset before, CancellationToken ct) =>
-        Database.SqlQuery<int>($"select public.purge_audit_logs({churchId}, {before}) as \"Value\"").SingleAsync(ct);
+        Database.SqlQuery<int>($"select timecheck.purge_audit_logs({churchId}, {before}) as \"Value\"").SingleAsync(ct);
 
     public Task<int> RevokeAuthSessionsAsync(Guid authUserId, CancellationToken ct) =>
-        Database.SqlQuery<int>($"select public.revoke_auth_sessions({authUserId}) as \"Value\"").SingleAsync(ct);
+        Database.SqlQuery<int>($"select timecheck.revoke_auth_sessions({authUserId}) as \"Value\"").SingleAsync(ct);
+
+    public Task<Guid?> FindAuthUserByEmailAsync(string email, CancellationToken ct) =>
+        Database.SqlQuery<Guid?>($"select platform.auth_user_id_by_email({email}) as \"Value\"").SingleAsync(ct);
+
+    public Task<bool> AuthUserInOtherAppsAsync(Guid authUserId, CancellationToken ct) =>
+        Database.SqlQuery<bool>($"select platform.auth_user_in_other_apps({authUserId}, 'timecheck') as \"Value\"").SingleAsync(ct);
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<RoleChange> RoleChanges => Set<RoleChange>();
@@ -67,6 +73,7 @@ public sealed class AppDbContext(
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var b = modelBuilder;
+        b.HasDefaultSchema("timecheck"); // one Supabase project, a schema per app (ADR 0010)
         var encString = new ValueConverter<string?, string?>(v => encryptor.Encrypt(v!), v => encryptor.Decrypt(v!));
         var encDate = new ValueConverter<DateOnly, string>(
             v => encryptor.Encrypt(v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),

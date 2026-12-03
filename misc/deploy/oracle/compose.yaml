@@ -1,0 +1,44 @@
+# TimeCheck on an Oracle Cloud Always Free Arm (A1) VM (ADR 0010). Copied to /opt/timecheck on the VM, next to a .env that
+# holds the settings and secrets (never in git; misc/docs/guides/deployment.md Part 4 lists every key).
+# The deploy workflow sets IMAGE_TAG in that .env to the commit it built, then runs `docker compose pull && up -d`.
+#
+# No port is published: Cloudflare Tunnel (cloudflared) dials out to Cloudflare, which serves api.<domain> -> http://api:8080
+# (and app.<domain> -> http://web:3000 when the web app runs here). The VM needs no inbound rule except SSH.
+# shortcut: tags not digests; pin @sha256 digests before the first production deploy (§12).
+name: timecheck
+
+x-app: &app
+  env_file: .env
+  restart: unless-stopped
+  logging: { driver: local, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  api:
+    <<: *app
+    image: ghcr.io/markabecia/timecheck-api:${IMAGE_TAG:?set IMAGE_TAG in .env}
+    mem_limit: 1g
+
+  worker:
+    <<: *app
+    image: ghcr.io/markabecia/timecheck-worker:${IMAGE_TAG:?set IMAGE_TAG in .env}
+    mem_limit: 1g
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    restart: unless-stopped
+    logging: { driver: local, options: { max-size: 10m, max-file: "3" } }
+
+  # Fallback only, if the web app can't run on Workers Free (ADR 0010): set COMPOSE_PROFILES=web in .env and the repo
+  # variable WEB_HOST=oracle. Its settings come from .env.web (APP_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, API_URL, REDIS_URL).
+  web:
+    profiles: [web]
+    image: ghcr.io/markabecia/timecheck-web:${IMAGE_TAG:?set IMAGE_TAG in .env}
+    env_file: [{ path: .env.web, required: false }]
+    environment:
+      GIT_COMMIT: ${IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: { driver: local, options: { max-size: 10m, max-file: "3" } }
