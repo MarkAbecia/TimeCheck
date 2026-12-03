@@ -102,6 +102,10 @@ public interface IAppDbContext
     Task<int> PurgeAuditLogsAsync(Guid churchId, DateTimeOffset before, CancellationToken ct);
     /// <summary>Deletes a person's Supabase Auth sessions (and so their refresh tokens), in the current transaction.</summary>
     Task<int> RevokeAuthSessionsAsync(Guid authUserId, CancellationToken ct);
+    /// <summary>The shared Supabase Auth account with this email, if any app already made one (ADR 0010).</summary>
+    Task<Guid?> FindAuthUserByEmailAsync(string email, CancellationToken ct);
+    /// <summary>Whether another app on the shared project still grants this sign-in account a role (ADR 0010).</summary>
+    Task<bool> AuthUserInOtherAppsAsync(Guid authUserId, CancellationToken ct);
 
     /// <summary>Forgets tracked changes after a failed save, so a long-running job can carry on with the next item.</summary>
     void DiscardChanges();

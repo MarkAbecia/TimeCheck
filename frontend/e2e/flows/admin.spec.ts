@@ -12,7 +12,7 @@ test("an admin signs in with a code, finds a member, resets their code, then dea
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Today", { timeout: 30_000 });
 
   // Someone to erase, registered here so nothing seeded is touched.
-  const group = sql(`select id from public.cell_groups where name = 'Joshua Cell' limit 1;`);
+  const group = sql(`select id from timecheck.cell_groups where name = 'Joshua Cell' limit 1;`);
   const last = `Erase${Date.now().toString(36)}`;
   await page.goto(`/members/new?group=${group}`);
   await page.getByLabel("First name").fill("Ivy");
@@ -42,10 +42,10 @@ test("an admin signs in with a code, finds a member, resets their code, then dea
   await expectAccessible(page);
 
   // She lost the phone with her code: the reset goes through Supabase's admin API and removes the factor.
-  const factors = `select count(*) from auth.mfa_factors f join public.app_users u on u.auth_user_id = f.user_id where u.id = '${id}'`;
+  const factors = `select count(*) from auth.mfa_factors f join timecheck.app_users u on u.auth_user_id = f.user_id where u.id = '${id}'`;
   sql(`insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
        select gen_random_uuid(), auth_user_id, 'e2e-lost-phone', 'totp', 'verified', now(), now(), 'JBSWY3DPEHPK3PXP'
-       from public.app_users where id = '${id}';`);
+       from timecheck.app_users where id = '${id}';`);
   expect(sql(`${factors};`)).toBe("1");
   await account.getByRole("button", { name: "Reset sign-in code" }).click();
   await account.getByRole("button", { name: "Yes, reset" }).click();
@@ -72,7 +72,7 @@ test("an admin signs in with a code, finds a member, resets their code, then dea
   await erase.click();
   await expect(page).toHaveURL(/\/members\?group=/);
   expect(
-    sql(`select deleted_at is not null and auth_user_id is null and email like 'erased-%' from public.app_users where id = '${id}';`),
+    sql(`select deleted_at is not null and auth_user_id is null and email like 'erased-%' from timecheck.app_users where id = '${id}';`),
   ).toBe("t");
 });
 
@@ -102,7 +102,7 @@ test("an admin signs a member out on every device, and they can sign in again", 
     await expect(liaPage.getByRole("heading", { level: 1 })).toContainText("Today", { timeout: 30_000 });
   } finally {
     await lia.close();
-    sql(`update public.app_users set sessions_revoked_at = null where id = '10000000-0000-0000-0000-000000000006';`); // seed state
+    sql(`update timecheck.app_users set sessions_revoked_at = null where id = '10000000-0000-0000-0000-000000000006';`); // seed state
   }
 });
 
@@ -112,7 +112,7 @@ test("a super admin reads one person's history in the audit log", async ({ page 
   const ADMIN_AUTH = "30000000-0000-0000-0000-000000000002";
   const LIA = "10000000-0000-0000-0000-000000000006";
   const setRole = (role: string) => {
-    sql(`update public.app_users set role = '${role}' where email = '${ADMIN}';`);
+    sql(`update timecheck.app_users set role = '${role}' where email = '${ADMIN}';`);
     forgetCachedUser(ADMIN_AUTH);
   };
   setRole("SUPER_ADMIN");
@@ -148,17 +148,17 @@ test("a super admin reads one person's history in the audit log", async ({ page 
     await expect(page.getByLabel("Action")).toHaveValue("member.force_logout");
   } finally {
     setRole("ADMIN");
-    sql(`update public.app_users set sessions_revoked_at = null where id = '${LIA}';`); // seed state
+    sql(`update timecheck.app_users set sessions_revoked_at = null where id = '${LIA}';`); // seed state
   }
 });
 
 test("a super admin changes age groups, guest retention, the Night reminder and AI limits", async ({ page }) => {
   test.setTimeout(90_000);
   const ADMIN_AUTH = "30000000-0000-0000-0000-000000000002";
-  const church = `(select church_id from public.app_users where email = '${ADMIN}')`;
-  const original = sql(`select settings from public.churches where id = ${church};`);
+  const church = `(select church_id from timecheck.app_users where email = '${ADMIN}')`;
+  const original = sql(`select settings from timecheck.churches where id = ${church};`);
   const setRole = (role: string) => {
-    sql(`update public.app_users set role = '${role}' where email = '${ADMIN}';`);
+    sql(`update timecheck.app_users set role = '${role}' where email = '${ADMIN}';`);
     forgetCachedUser(ADMIN_AUTH);
   };
   setRole("SUPER_ADMIN");
@@ -195,18 +195,18 @@ test("a super admin changes age groups, guest retention, the Night reminder and 
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible({ timeout: 15_000 });
 
     const stored = sql(
-      `select (settings->'ageBrackets')::text || '|' || (settings->'retention'->>'guestInviteDays') from public.churches where id = ${church};`,
+      `select (settings->'ageBrackets')::text || '|' || (settings->'retention'->>'guestInviteDays') from timecheck.churches where id = ${church};`,
     );
     expect(stored).toBe("[12, 17, 24]|60");
     const devotionAndAi = sql(
-      `select (settings->'devotion'->>'nightReminder') || '|' || (settings->'ai'->>'likelyAiAbove') || '|' || (settings->'ai'->>'membersSeeOwnScore') from public.churches where id = ${church};`,
+      `select (settings->'devotion'->>'nightReminder') || '|' || (settings->'ai'->>'likelyAiAbove') || '|' || (settings->'ai'->>'membersSeeOwnScore') from timecheck.churches where id = ${church};`,
     );
     expect(devotionAndAi).toBe("21:00|80|true");
     expect(
-      sql(`select count(*) > 0 from public.audit_logs where action = 'settings.update' and occurred_at > now() - interval '5 minutes';`),
+      sql(`select count(*) > 0 from timecheck.audit_logs where action = 'settings.update' and occurred_at > now() - interval '5 minutes';`),
     ).toBe("t");
   } finally {
     setRole("ADMIN");
-    sql(`update public.churches set settings = $s$${original}$s$::jsonb where id = ${church};`); // seed state
+    sql(`update timecheck.churches set settings = $s$${original}$s$::jsonb where id = ${church};`); // seed state
   }
 });

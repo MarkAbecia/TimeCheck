@@ -116,7 +116,7 @@ public class PrivacyTests(ApiFactory factory)
     [Fact]
     public async Task The_database_refuses_to_purge_audit_rows_under_a_year_old()
     {
-        var act = () => factory.Scalar<int>("select public.purge_audit_logs(id, now() - interval '30 days') from churches limit 1");
+        var act = () => factory.Scalar<int>("select timecheck.purge_audit_logs(id, now() - interval '30 days') from churches limit 1");
         await act.Should().ThrowAsync<Exception>().WithMessage("*at least a year*");
     }
 

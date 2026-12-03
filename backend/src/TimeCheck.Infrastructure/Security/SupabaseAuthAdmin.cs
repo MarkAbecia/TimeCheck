@@ -13,7 +13,9 @@ namespace TimeCheck.Infrastructure.Security;
 /// only in the API/worker environment as Auth:ServiceRoleKey (§8.1). Sent as <c>apikey</c> only: the gateway turns it
 /// into the service-role credential, and the new sb_secret_ keys are not JWTs.
 /// </summary>
-public sealed class SupabaseAuthAdmin(HttpClient http, ILogger<SupabaseAuthAdmin> logger) : IAuthAdmin
+/// <param name="appUrl">This app's public URL. Auth is shared by every app on the project (ADR 0010), so the invite email
+/// links back here through <c>redirect_to</c> instead of the project's single Site URL.</param>
+public sealed class SupabaseAuthAdmin(HttpClient http, ILogger<SupabaseAuthAdmin> logger, string appUrl) : IAuthAdmin
 {
     public const string HttpClientName = "supabase-auth-admin";
 
@@ -35,7 +37,7 @@ public sealed class SupabaseAuthAdmin(HttpClient http, ILogger<SupabaseAuthAdmin
     public async Task<Guid> InviteUserAsync(string email, CancellationToken ct)
     {
         // GoTrue creates the user and sends the invite template, which links to /auth/confirm?type=invite.
-        using var res = await http.PostAsJsonAsync("auth/v1/invite", new { email }, ct);
+        using var res = await http.PostAsJsonAsync($"auth/v1/invite?redirect_to={Uri.EscapeDataString($"{appUrl.TrimEnd('/')}/auth/confirm")}", new { email }, ct);
         if (res.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.Conflict)
             throw new ConflictException("An account with this email already exists.");
         if (!res.IsSuccessStatusCode)

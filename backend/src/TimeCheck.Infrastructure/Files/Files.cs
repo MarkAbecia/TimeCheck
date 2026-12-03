@@ -10,6 +10,8 @@ namespace TimeCheck.Infrastructure.Files;
 
 /// <summary>
 /// Supabase Storage over its REST API with the secret key (backend only, §8.1). Buckets are private; the browser gets signed URLs.
+/// The project is shared by several apps (ADR 0010): everything lives in the one `timecheck` bucket, and the callers' bucket
+/// names (devotions, exports) are folders inside it.
 /// </summary>
 public sealed class SupabaseStorage(HttpClient http) : IFileStorage
 {
@@ -17,7 +19,7 @@ public sealed class SupabaseStorage(HttpClient http) : IFileStorage
     {
         using var body = new ByteArrayContent(content);
         body.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"storage/v1/object/{bucket}/{Escape(path)}") { Content = body };
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"storage/v1/object/{ObjectPath(bucket, path)}") { Content = body };
         req.Headers.Add("x-upsert", "true"); // the key is the content hash, so a retry writes the same bytes
         using var res = await http.SendAsync(req, ct);
         res.EnsureSuccessStatusCode();
@@ -25,14 +27,14 @@ public sealed class SupabaseStorage(HttpClient http) : IFileStorage
 
     public async Task<byte[]> DownloadAsync(string bucket, string path, CancellationToken ct)
     {
-        using var res = await http.GetAsync($"storage/v1/object/{bucket}/{Escape(path)}", ct);
+        using var res = await http.GetAsync($"storage/v1/object/{ObjectPath(bucket, path)}", ct);
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadAsByteArrayAsync(ct);
     }
 
     public async Task<string> SignedUrlAsync(string bucket, string path, TimeSpan ttl, CancellationToken ct)
     {
-        using var res = await http.PostAsJsonAsync($"storage/v1/object/sign/{bucket}/{Escape(path)}", new { expiresIn = (int)ttl.TotalSeconds }, ct);
+        using var res = await http.PostAsJsonAsync($"storage/v1/object/sign/{ObjectPath(bucket, path)}", new { expiresIn = (int)ttl.TotalSeconds }, ct);
         res.EnsureSuccessStatusCode();
         var signed = await res.Content.ReadFromJsonAsync<Signed>(ct) ?? throw new InvalidOperationException("Storage returned no signed URL.");
         return new Uri(http.BaseAddress!, $"storage/v1{signed.SignedURL}").ToString();
@@ -40,9 +42,16 @@ public sealed class SupabaseStorage(HttpClient http) : IFileStorage
 
     public async Task DeleteAsync(string bucket, string path, CancellationToken ct)
     {
-        using var res = await http.DeleteAsync($"storage/v1/object/{bucket}/{Escape(path)}", ct);
-        if (res.StatusCode != HttpStatusCode.NotFound) res.EnsureSuccessStatusCode();
+        using var res = await http.DeleteAsync($"storage/v1/object/{ObjectPath(bucket, path)}", ct);
+        if (res.StatusCode == HttpStatusCode.NotFound) return;
+        // Supabase Storage answers a missing object with 400 and {"statusCode":"404"}; already gone is done, not a retry.
+        if (res.StatusCode == HttpStatusCode.BadRequest && (await res.Content.ReadAsStringAsync(ct)).Contains("\"404\"")) return;
+        res.EnsureSuccessStatusCode();
     }
+
+    public const string Bucket = "timecheck";
+
+    private static string ObjectPath(string folder, string path) => $"{Bucket}/{folder}/{Escape(path)}";
 
     private static string Escape(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 

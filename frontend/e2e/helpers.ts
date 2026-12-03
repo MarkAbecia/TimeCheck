@@ -22,7 +22,19 @@ export const uniqueEmail = (name: string) => `${name}.${Date.now().toString(36)}
 export const sql = (query: string) =>
   execFileSync(
     "docker",
-    ["exec", "-i", process.env.E2E_DB_CONTAINER ?? "supabase_db_timecheck", "psql", "-U", "postgres", "-tAq", "-v", "ON_ERROR_STOP=1"],
+    [
+      "exec",
+      "-i",
+      "-e",
+      "PGOPTIONS=-c search_path=timecheck,public",
+      process.env.E2E_DB_CONTAINER ?? "supabase_db_timecheck",
+      "psql",
+      "-U",
+      "postgres",
+      "-tAq",
+      "-v",
+      "ON_ERROR_STOP=1",
+    ],
     {
       input: query,
       encoding: "utf8",

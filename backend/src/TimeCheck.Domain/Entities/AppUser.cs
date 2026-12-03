@@ -108,7 +108,12 @@ public sealed class AppUser : BaseEntity, IChurchScoped, IAuditedEntity
         return true;
     }
 
-    public void LinkAuthUser(Guid authUserId) => AuthUserId = authUserId;
+    /// <param name="hasPassword">An account another app already uses (ADR 0010): its password is theirs and shared, so no forced change.</param>
+    public void LinkAuthUser(Guid authUserId, bool hasPassword = false)
+    {
+        AuthUserId = authUserId;
+        if (hasPassword) MustChangePassword = false;
+    }
 
     /// <summary>A new church's first Super Admin, from the one-time setup command. Every later change goes through ChangeRole.</summary>
     public void MakeFirstSuperAdmin() => Role = UserRole.SUPER_ADMIN;

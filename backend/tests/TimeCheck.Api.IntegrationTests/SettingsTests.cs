@@ -29,7 +29,7 @@ public class SettingsTests(ApiFactory factory)
             var now = await SuperAdmin.GetFromJsonAsync<JsonElement>("/api/v1/admin/settings");
             now.GetProperty("ageBrackets").EnumerateArray().Select(a => a.GetInt32()).Should().Equal(14, 21, 30);
             now.GetProperty("retention").GetProperty("auditLogDays").GetInt32().Should().Be(730);
-            (await factory.Scalar<bool>("select (settings->'ai'->>'enabled')::boolean and settings->'devotion' is not null from public.churches where id = (select church_id from public.app_users where auth_user_id = '30000000-0000-0000-0000-000000000001')"))
+            (await factory.Scalar<bool>("select (settings->'ai'->>'enabled')::boolean and settings->'devotion' is not null from timecheck.churches where id = (select church_id from timecheck.app_users where auth_user_id = '30000000-0000-0000-0000-000000000001')"))
                 .Should().BeTrue("keys this screen doesn't own are kept");
 
             var log = await SuperAdmin.GetFromJsonAsync<JsonElement>("/api/v1/admin/audit-logs?action=settings.update&limit=1");

@@ -35,6 +35,7 @@ public static class SetupCommands
             var id = await scope.ServiceProvider.GetRequiredService<FirstSuperAdmin>().RunAsync(input, CancellationToken.None);
             await output.WriteLineAsync($"Created Super Admin {input.FirstName} {input.LastName} ({id}).");
             await output.WriteLineAsync($"Supabase emailed an invite to {input.Email}. They set a password from the link, then enrol a sign-in code.");
+            await output.WriteLineAsync("(If that email already signs in to another app on this Supabase project, no invite is sent: they sign in with that password.)");
             return 0;
         }
         catch (ConflictException e)

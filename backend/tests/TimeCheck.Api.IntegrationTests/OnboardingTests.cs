@@ -42,10 +42,10 @@ public class OnboardingTests(ApiFactory factory)
         (await client.GetAsync($"/api/v1/groups/{ApiFactory.Group1}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         var audit = await factory.Scalar<long>(
-            "select count(*) from public.audit_logs where actor_id = '10000000-0000-0000-0000-000000000077' " +
+            "select count(*) from timecheck.audit_logs where actor_id = '10000000-0000-0000-0000-000000000077' " +
             "and action in ('auth.password_change', 'privacy.consent')");
         audit.Should().Be(2);
-        var leaked = await factory.Scalar<long>("select count(*) from public.audit_logs where after::text like '%blessed-day%'");
+        var leaked = await factory.Scalar<long>("select count(*) from timecheck.audit_logs where after::text like '%blessed-day%'");
         leaked.Should().Be(0);
     }
 

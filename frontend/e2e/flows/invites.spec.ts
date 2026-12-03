@@ -4,9 +4,9 @@ import { LEADER_STATE, MEMBER, expectAccessible, signIn, sql, uniqueEmail } from
 // A Cell Meeting that started two hours ago, so the guest can be marked. Titled "E2E " so teardown removes it and its invites.
 const GROUP = "20000000-0000-0000-0000-000000000001";
 function pastMeeting(title: string) {
-  sql(`insert into public.events (church_id, event_type_id, group_id, title, starts_at, ends_at, occurs_on)
+  sql(`insert into timecheck.events (church_id, event_type_id, group_id, title, starts_at, ends_at, occurs_on)
        select t.church_id, t.id, '${GROUP}', '${title}', now() - interval '2 hours', now() - interval '30 minutes', (now() at time zone 'Asia/Manila')::date
-       from public.event_types t join public.cell_groups g on g.church_id = t.church_id and g.id = '${GROUP}' where t.code = 'CELL_MEETING';`);
+       from timecheck.event_types t join timecheck.cell_groups g on g.church_id = t.church_id and g.id = '${GROUP}' where t.code = 'CELL_MEETING';`);
 }
 
 test("a member logs a guest who came, and their leader registers the guest as a member", async ({ browser }) => {

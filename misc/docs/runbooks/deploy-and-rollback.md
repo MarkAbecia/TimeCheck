@@ -1,5 +1,8 @@
 # Deploy and roll back
 
+> The Render steps below are superseded by the free-tier setup (ADR 0010). Follow `../guides/deployment.md`; its
+> Roll back section covers the Oracle VM and Cloudflare Workers.
+
 Full step-by-step guide, including how to change configuration: `../guides/deployment.md`.
 
 Staging runs on Render's free tier: the API and the Worker share one web service (`backend/Dockerfile.free`), and
